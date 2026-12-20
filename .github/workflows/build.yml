@@ -945,6 +945,35 @@ jobs:
             echo "CONFIG_NOMOUNT=y 已存在，跳过"
           fi
 
+      - name: 启用 Netfilter NF_TABLES / iptables（Docker 与 nft 需要）
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -euo pipefail
+          # 追加到 DEFCONFIG：必须在「备份基准 defconfig」之后，6.1+ 的 bazel fragment diff 才会捕获
+          # 全部用 =y 内建，避免模块依赖 vendor_dlkm 的 insmod 时序
+          for cfg in \
+            CONFIG_NETFILTER_ADVANCED=y CONFIG_NF_CONNTRACK=y CONFIG_NF_DEFRAG_IPV4=y CONFIG_NF_DEFRAG_IPV6=y \
+            CONFIG_NF_NAT=y CONFIG_NF_TABLES=y CONFIG_NF_TABLES_INET=y CONFIG_NF_TABLES_IPV4=y \
+            CONFIG_NF_TABLES_IPV6=y CONFIG_NF_TABLES_NETDEV=y \
+            CONFIG_NFT_COMPAT=y CONFIG_NFT_CT=y CONFIG_NFT_COUNTER=y CONFIG_NFT_LOG=y CONFIG_NFT_LIMIT=y \
+            CONFIG_NFT_MASQ=y CONFIG_NFT_NAT=y CONFIG_NFT_REDIR=y CONFIG_NFT_REJECT=y CONFIG_NFT_REJECT_INET=y \
+            CONFIG_NETFILTER_XTABLES=y CONFIG_NETFILTER_XT_MARK=y CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y \
+            CONFIG_NETFILTER_XT_MATCH_CONNTRACK=y CONFIG_NETFILTER_XT_MATCH_MULTIPORT=y \
+            CONFIG_NETFILTER_XT_MATCH_STATISTIC=y CONFIG_NETFILTER_XT_NAT=y \
+            CONFIG_NETFILTER_XT_TARGET_MASQUERADE=y CONFIG_NETFILTER_XT_TARGET_REJECT=y \
+            CONFIG_NETFILTER_XT_TARGET_LOG=y \
+            CONFIG_IP_NF_IPTABLES=y CONFIG_IP_NF_FILTER=y CONFIG_IP_NF_NAT=y \
+            CONFIG_IP_NF_TARGET_MASQUERADE=y CONFIG_IP_NF_MANGLE=y \
+            CONFIG_IP6_NF_IPTABLES=y CONFIG_IP6_NF_FILTER=y CONFIG_IP6_NF_NAT=y CONFIG_IP6_NF_MANGLE=y \
+            CONFIG_BRIDGE_NETFILTER=y ; do
+            k=${cfg%%=*} ; v=${cfg##*=}
+            if grep -q "^$k=" "$DEFCONFIG"; then
+              sed -i "s|^$k=.*|$k=$v|" "$DEFCONFIG"
+            else
+              echo "$k=$v" >> "$DEFCONFIG"
+            fi
+          done
+          echo "NF_TABLES 已写入: $(grep -c '^CONFIG_NF_TABLES=y' "$DEFCONFIG") 条"
       - name: 集成 Droidspaces 支持
         if: inputs.droidspaces != 'off'
         working-directory: ${{ env.KERNEL_ROOT }}/common
